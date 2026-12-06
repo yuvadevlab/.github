@@ -1,4 +1,4 @@
-name: "Reusable Cloud Run Deployment"
+name: "🚢 Reusable Cloud Run Deployment"
 
 on:
   workflow_call:
@@ -109,8 +109,15 @@ on:
 
 jobs:
   deploy:
-    name: "Deploy to Cloud Run"
+    name: "🚢 Deploy to Cloud Run (${{ github.ref_name == 'main' && 'PROD' || 'DEV' }})"
     runs-on: ubuntu-latest
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (!contains(github.event.head_commit.message, 'sync/main-to-dev') &&
+       !contains(github.event.head_commit.message, 'reverse merge') &&
+       !contains(github.event.head_commit.message, 'merge main into dev') &&
+       !contains(github.event.head_commit.message, 'Merge branch ''main'' into dev') &&
+       !contains(github.event.head_commit.message, 'chore(sync)'))
     permissions:
       contents: read
       id-token: write
