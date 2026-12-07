@@ -1,91 +1,47 @@
-# Yuva DevLab Ecosystem
+# Yuva DevLab — AI Engineering & Control Plane Ecosystem
 
-A unified autonomous AI agent ecosystem, distributed microservices fleet, and engineering control plane.
+An enterprise-grade, multi-application AI engineering ecosystem built around a centralized **RS256 OIDC Identity Authority (`devlab-portal`)**, a unified **Multi-Provider AI Gateway & Cost Ledger (`devlab-ai-studio`)**, an **Agentic Financial Intelligence Platform (`fin-ai`)**, and a shared **Design System & Auth SDK Foundation (`devlab-shared`)**.
 
----
-
-## Overview
-
-**Yuva DevLab** is a multi-application engineering ecosystem and autonomous intelligence platform. It consists of specialized enterprise applications powered by a centralized web control plane, a shared design system and SDK foundation, automated CI/CD engines, and dedicated infrastructure tooling.
+> **Contact & Collaborations:** [yuva.devlab@gmail.com](mailto:yuva.devlab@gmail.com)
 
 ---
 
-## Architectural Landscape
+## Deployed Ecosystem Fleet
 
-```
-┌────────────────────────────────────────────────────────────────────────┐
-│                        YUVA DEVLAB ARCHITECTURE                        │
-├────────────────────────────────────────────────────────────────────────┤
-│                                                                        │
-│   CONTROL PLANE & INFRASTRUCTURE                                       │
-│   ┌───────────────────────────────┬────────────────────────────────┐   │
-│   │     devlab-portal (:3000)     │      devlab-infra (Cloud)      │   │
-│   │ • Central SSO & RBAC Hub      │ • Master Service Fleet Catalog │   │
-│   │ • Process Supervisor & Logs   │ • Google Secret Manager (GSM)  │   │
-│   │ • Real-Time Socket.IO Stream  │ • Ingress & Routing Topology   │   │
-│   └───────────────┬───────────────┴────────────────┬───────────────┘   │
-│                   │                                │                   │
-│   SPECIALIZED AUTONOMOUS APPLICATIONS              │                   │
-│   ┌───────────────┴────────────────┬───────────────┴───────────────┐   │
-│   │             FinAI              │          OrchestrAI           │   │
-│   │         (:3001 / :4001)        │    (:3002 / :4002 / :8082)    │   │
-│   │ • Personal Financial Advisory  │ • Multi-Agent Swarm Coord     │   │
-│   │ • Autonomous Ledger & Analytics│ • Realtime Streaming Agents   │   │
-│   ├────────────────────────────────┼───────────────────────────────┤   │
-│   │          DevLab Logs           │          KnowledgeAI          │   │
-│   │    (:3003 / :4003 / :9003)     │        (:3008 / :4008)        │   │
-│   │ • OpenTelemetry Collector      │ • Enterprise Knowledge Graph  │   │
-│   │ • Trace Aggregation & Audits   │ • Vector RAG & Semantic Search│   │
-│   ├────────────────────────────────┼───────────────────────────────┤   │
-│   │          DevLab Guard          │          IncidentAI           │   │
-│   │            (:8085)             │        (:3006 / :4006)        │   │
-│   │ • SAIF Security Guardrails     │ • SRE Drill Simulator         │   │
-│   │ • Vulnerability Scanner Daemon │ • Automated RCA & Post-Mortem │   │
-│   └────────────────────────────────┴───────────────────────────────┘   │
-│                                                                        │
-│   SHARED FOUNDATION (devlab-shared)                                    │
-│   ┌────────────────────────────────────────────────────────────────┐   │
-│   │ • @yuva-devlab/ui         • @yuva-devlab/tokens                │   │
-│   │ • @yuva-devlab/supervisor • @yuva-devlab/logger                │   │
-│   │ • @yuva-devlab/auth-client• @yuva-devlab/auth-server (Node/Py) │   │
-│   │ • @yuva-devlab/regex      • @yuva-devlab/resilience            │   │
-│   └────────────────────────────────┬───────────────────────────────┘   │
-│                                    │                                   │
-│   CI/CD PIPELINE ENGINE (.github)  │                                   │
-│   ┌────────────────────────────────┴───────────────────────────────┐   │
-│   │ • Reusable CI & Testing        • Reusable Docker Buildx        │   │
-│   │ • Conventional PR Linting      • Reusable Cloud Run Deployment │   │
-│   └────────────────────────────────────────────────────────────────┘   │
-└────────────────────────────────────────────────────────────────────────┘
+| Repository | Role | Local Ports | Live Dev / Prod Web | Docs & Dual-Lens Specs |
+| :--- | :--- | :--- | :--- | :--- |
+| **[`devlab-portal`](https://github.com/yuvadevlab/devlab-portal)** | Central RS256 OIDC/JWKS IdP, Tenant RBAC, App Registry & M2M API Keys | Web `:3000` · API `:4000` | [Dev](https://portal-dev-yuvadevlab.vercel.app) · [Prod](https://portal-yuvadevlab.vercel.app) | [Architecture](https://github.com/yuvadevlab/devlab-portal/blob/dev/docs/architecture.md) · [Features](https://github.com/yuvadevlab/devlab-portal/blob/dev/docs/features/README.md) |
+| **[`devlab-ai-studio`](https://github.com/yuvadevlab/devlab-ai-studio)** | Unified AI Gateway, Multi-Provider Router, Versioned Agent Profiles & Cost Telemetry | Web `:3002` · API `:4002` · GW `:8002` | [Dev](https://ai-studio-dev-yuvadevlab.vercel.app) · [Prod](https://ai-studio-yuvadevlab.vercel.app) | [Architecture](https://github.com/yuvadevlab/devlab-ai-studio/blob/dev/docs/architecture.md) · [Features](https://github.com/yuvadevlab/devlab-ai-studio/blob/dev/docs/features/README.md) |
+| **[`fin-ai`](https://github.com/yuvadevlab/fin-ai)** | AI Financial Intelligence, Ledger, Budgets, Goals, Investments & MCP Advisor | Web `:3001` · API `:4001` | [Dev](https://fin-ai-dev-yuvadevlab.vercel.app) · [Prod](https://fin-ai-yuvadevlab.vercel.app) | [Architecture](https://github.com/yuvadevlab/fin-ai/blob/dev/docs/architecture.md) · [Features](https://github.com/yuvadevlab/fin-ai/blob/dev/docs/features/README.md) |
+| **[`devlab-shared`](https://github.com/yuvadevlab/devlab-shared)** | `@yuva-devlab/*` Packages (`auth-client`, `auth-server`, `devlab-auth` Py, `ui`, `tokens`, `cli`) | UI Docs `:3030` · Storybook `:6005` | [UI Docs](https://ui-docs-yuvadevlab.vercel.app) · [Storybook](https://ui-storybook-yuvadevlab.vercel.app) | [Architecture](https://github.com/yuvadevlab/devlab-shared/blob/dev/docs/architecture.md) · [Deployment](https://github.com/yuvadevlab/devlab-shared/blob/dev/docs/deployment.md) |
+| **[`.github`](https://github.com/yuvadevlab/.github)** | Organization Profile, Reusable CI/CD Workflows & Governance Templates | CI/CD Engine | — | [Org README](https://github.com/yuvadevlab/.github/blob/main/README.md) · [Security](https://github.com/yuvadevlab/.github/blob/main/SECURITY.md) |
+
+---
+
+## System Architecture
+
+```mermaid
+graph LR
+    User["End Users & Operators"] -->|HTTPS| PortalWeb["Portal Web (:3000)"]
+    User -->|HTTPS| FinWeb["FinAI Web (:3001)"]
+    User -->|HTTPS| StudioWeb["AI Studio Web (:3002)"]
+
+    PortalWeb --> PortalAPI["Portal API (:4000)<br/>RS256 JWKS + RBAC"]
+    FinWeb --> FinAPI["FinAI API (:4001)"]
+    StudioWeb --> StudioAPI["AI Studio API (:4002)"]
+
+    FinAPI -.->|Verify RS256 JWKS| PortalAPI
+    StudioAPI -.->|Verify RS256 JWKS| PortalAPI
+    FinAPI -->|SSE Inference + Tool Calls| StudioGW["AI Studio Gateway (:8002)"]
+    StudioGW -->|Resolve Profile & Keys| StudioAPI
+    StudioGW -->|Async Telemetry Ingest| StudioAPI
 ```
 
 ---
 
-## Ecosystem Repositories
+## Core Engineering Principles
 
-| Repository                                                     | Purpose                                           | Primary Technologies                             | Ports (Web / API)           |
-| :------------------------------------------------------------- | :------------------------------------------------ | :----------------------------------------------- | :-------------------------- |
-| [`devlab-portal`](https://github.com/yuvadevlab/devlab-portal) | Central Control Plane & Process Orchestrator      | Next.js 15, NestJS 11, Prisma, Redis, Socket.IO  | `:3000` / `:4000`           |
-| [`devlab-infra`](https://github.com/yuvadevlab/devlab-infra)   | Infrastructure Control Plane, Fleet Catalog & GSM | Terraform, Cloud Run, Secret Manager, Python     | Control Plane               |
-| [`devlab-shared`](https://github.com/yuvadevlab/devlab-shared) | Core Design System, Tokens, Supervisor & SDKs     | TypeScript, pnpm, tsup, W3C Layers               | Shared SDKs                 |
-| [`.github`](https://github.com/yuvadevlab/.github)             | Central Workflows, Reusable Actions & Templates   | GitHub Actions, Docker Buildx, Artifact Registry | CI/CD Engine                |
-| [`fin-ai`](https://github.com/yuvadevlab/fin-ai)               | Intelligent Financial Analytics & Ledger Platform | Next.js 15, NestJS 11, Prisma, PostgreSQL        | `:3001` / `:4001`           |
-| [`orchestr-ai`](https://github.com/yuvadevlab/orchestr-ai)     | Multi-Agent Orchestration & Workflow Automation   | Next.js 15, Fastify, Python 3.12, Redis, BullMQ  | `:3002` / `:4002` / `:8082` |
-| [`devlab-logs`](https://github.com/yuvadevlab/devlab-logs)     | Distributed Log Aggregation & Observability       | Next.js 15, NestJS 11, Go 1.23, PostgreSQL       | `:3003` / `:4003` / `:9003` |
-| [`knowledg-ai`](https://github.com/yuvadevlab/knowledg-ai)     | Enterprise Semantic Knowledge & Realtime Sync     | Next.js 15, Node.js 24, Python 3.12, pgvector    | `:3008` / `:4008`           |
-| [`devlab-guard`](https://github.com/yuvadevlab/devlab-guard)   | Security Guardrails & Policy Enforcement          | Python 3.12, FastAPI                             | `:8085`                     |
-| [`incident-ai`](https://github.com/yuvadevlab/incident-ai)     | Automated Incident Response & Root Cause Analysis | Next.js 15, Node.js 22, Docker Sandboxing        | `:3006` / `:4006`           |
-| [`quant-ai`](https://github.com/yuvadevlab/quant-ai)           | High-Frequency Backtesting & Signal Pipeline      | Next.js 15, Node.js 22, Python 3.12              | `:3007` / `:4007`           |
-
----
-
-## Engineering Standards
-
-1. **Design System & Platform CSS:**  
-   Styling across all applications is built exclusively on pure platform CSS, W3C Cascade Layers (`@layer dl-*`), and `@yuva-devlab/tokens`.
-2. **Modularity & Clean Architecture:**  
-   In `devlab-shared`, source files strictly adhere to a **250-line maximum**. Helper logic, subcomponents, and styles are decomposed early.
-3. **Commit & Governance Invariant:**  
-   Automated tools and agents operate under a strict approval policy: code authoring, linting, and testing are performed locally, but commits and pushes require explicit authorization.
-4. **Attribution:**  
-   All commits and repository governance attribution are standardized to `yuva.devlab@gmail.com`.
+1. **Asymmetric Zero-Trust Identity:** `devlab-portal` signs RS256 JWTs backed by GCP Secret Manager (`JWT_PRIVATE_KEY`) and Upstash Redis (`devlab-redis`). Downstream services verify tokens offline via `/.well-known/jwks.json` using `@yuva-devlab/auth-client` and `@yuva-devlab/auth-server`.
+2. **Semantic Platform CSS & Design Tokens:** Zero utility-class soup in JSX; all UI components use W3C Cascade Layers (`@layer dl-*`) and `@yuva-devlab/tokens`.
+3. **Strict Modularity & Type Safety:** Shared packages stay under 250 lines per file, avoid raw string unions in favor of `enum`s/`as const`, and centralize UI copy and route/query keys.
+4. **Dual-Lens Documentation (`g3doc` + UX):** Every deployed app maintains `docs/architecture.md`, `docs/deployment.md`, and `docs/features/` covering both **User Perspective (UX)** and **Technical Perspective (End-to-End Trace)**.
