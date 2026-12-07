@@ -1,0 +1,76 @@
+name: "📚 Reusable Docs CI"
+
+on:
+  workflow_call:
+    inputs:
+      markdown_glob:
+        description: "Glob pattern passed to Prettier check"
+        required: false
+        type: string
+        default: "**/*.md"
+      skip_link_dirs:
+        description: "Comma-separated directory names to skip during relative link checks"
+        required: false
+        type: string
+        default: "templates,node_modules"
+      check_prettier:
+        description: "Whether to enforce Prettier formatting on Markdown files"
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  docs-quality:
+    name: "📚 Docs CI"
+    runs-on: ubuntu-latest
+    steps:
+      - name: 📦 Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: ⚙️ Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: ✨ Check Markdown Formatting (Prettier)
+        if: ${{ inputs.check_prettier }}
+        run: npx --yes prettier --check "${{ inputs.markdown_glob }}"
+
+      - name: 🔗 Verify Relative Markdown Links & Policy
+        env:
+          SKIP_DIRS: ${{ inputs.skip_link_dirs }}
+        run: |
+          python3 - <<'PY'
+          import os, pathlib, re, sys
+
+          root = pathlib.Path(".")
+          skip_dirs = {d.strip() for d in os.environ.get("SKIP_DIRS", "").split(",") if d.strip()}
+          skip_dirs.add(".git")
+
+          broken, prohibited = [], []
+          for md in root.rglob("*.md"):
+              if ".git" in md.parts or "node_modules" in md.parts:
+                  continue
+              text = md.read_text(encoding="utf-8", errors="ignore")
+              if "tailwind" in text.lower():
+                  prohibited.append(str(md))
+              if any(part in skip_dirs for part in md.parts):
+                  continue
+              for m in re.finditer(r"\[[^\]]*\]\(([^)]+)\)", text):
+                  target = m.group(1).split("#")[0].strip()
+                  if not target or target.startswith(("http://", "https://", "mailto:")):
+                      continue
+                  if not (md.parent / target).resolve().exists():
+                      broken.append(f"{md} -> {target}")
+
+          if broken:
+              print("Broken relative links:", broken)
+          if prohibited:
+              print("Prohibited terms found in:", prohibited)
+          if broken or prohibited:
+              sys.exit(1)
+          print("All relative Markdown links and policy checks passed.")
+          PY
