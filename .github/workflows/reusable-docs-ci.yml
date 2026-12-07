@@ -37,7 +37,9 @@ jobs:
 
       - name: ✨ Check Markdown Formatting (Prettier)
         if: ${{ inputs.check_prettier }}
-        run: npx --yes prettier --check "${{ inputs.markdown_glob }}"
+        run: |
+          PRETTIER_VER=$(node -e "try{const p=require('./package.json');const v=p.devDependencies?.prettier||p.dependencies?.prettier||'';console.log(v.replace(/^[\^~]/,'')||'latest')}catch{console.log('latest')}")
+          npx --yes "prettier@${PRETTIER_VER}" --check "${{ inputs.markdown_glob }}"
 
       - name: 🔗 Verify Relative Markdown Links & Policy
         env:
