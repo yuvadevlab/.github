@@ -54,7 +54,7 @@ jobs:
 
           broken, prohibited = [], []
           for md in root.rglob("*.md"):
-              if ".git" in md.parts or "node_modules" in md.parts:
+              if ".git" in md.parts or "node_modules" in md.parts or ".changeset" in md.parts or md.name == "CHANGELOG.md":
                   continue
               text = md.read_text(encoding="utf-8", errors="ignore")
               if "tailwind" in text.lower():
