@@ -1,4 +1,4 @@
-name: "Reusable Docs CI"
+name: "📚 Reusable Docs CI"
 
 on:
   workflow_call:
@@ -24,22 +24,22 @@ permissions:
 
 jobs:
   docs-quality:
-    name: Docs CI
+    name: "📚 Docs CI"
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
+      - name: 📦 Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
+      - name: ⚙️ Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: "22"
 
-      - name: Check Markdown formatting (Prettier)
+      - name: ✨ Check Markdown Formatting (Prettier)
         if: ${{ inputs.check_prettier }}
         run: npx --yes prettier --check "${{ inputs.markdown_glob }}"
 
-      - name: Verify relative Markdown links & policy
+      - name: 🔗 Verify Relative Markdown Links & Policy
         env:
           SKIP_DIRS: ${{ inputs.skip_link_dirs }}
         run: |
