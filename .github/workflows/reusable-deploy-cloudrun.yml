@@ -81,7 +81,7 @@ on:
         description: "Artifact Registry host domain"
         required: false
         type: string
-        default: "asia-southeast1-docker.pkg.dev"
+        default: "us-east1-docker.pkg.dev"
       project-id:
         description: "Google Cloud Project ID"
         required: false
