@@ -21,7 +21,7 @@ on:
         description: "Google Cloud target region"
         required: false
         type: string
-        default: "asia-southeast1"
+        default: "us-east1"
       port:
         description: "Container listener port"
         required: false
