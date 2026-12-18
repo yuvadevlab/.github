@@ -65,7 +65,8 @@ jobs:
           DEPLOY_URL=$(vercel deploy --prebuilt --token="${{ secrets.VERCEL_TOKEN }}")
           echo "Staging deployment URL: ${DEPLOY_URL}"
           vercel alias set "${DEPLOY_URL}" "${{ inputs.staging-alias }}" --token="${{ secrets.VERCEL_TOKEN }}"
-          curl -fsS --retry 3 --retry-delay 5 "https://${{ inputs.staging-alias }}" > /dev/null
+          sleep 3
+          curl -fsS --retry 5 --retry-delay 3 --retry-all-errors "https://${{ inputs.staging-alias }}" > /dev/null
 
   promote-prod:
     name: "🚀 Deploy Production to Vercel"
