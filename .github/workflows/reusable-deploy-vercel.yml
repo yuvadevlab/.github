@@ -38,6 +38,9 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v4
 
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
@@ -47,7 +50,6 @@ jobs:
         run: npm install --global vercel@latest
 
       - name: Pull Staging (Preview) Environment & Build
-        working-directory: ${{ inputs.app-dir }}
         env:
           VERCEL_ORG_ID: ${{ inputs.vercel-org-id }}
           VERCEL_PROJECT_ID: ${{ inputs.vercel-project-id }}
@@ -56,7 +58,6 @@ jobs:
           vercel build --token="${{ secrets.VERCEL_TOKEN }}"
 
       - name: Deploy & Alias Staging
-        working-directory: ${{ inputs.app-dir }}
         env:
           VERCEL_ORG_ID: ${{ inputs.vercel-org-id }}
           VERCEL_PROJECT_ID: ${{ inputs.vercel-project-id }}
@@ -75,6 +76,9 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v4
 
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
@@ -84,7 +88,6 @@ jobs:
         run: npm install --global vercel@latest
 
       - name: Pull Production Environment & Build
-        working-directory: ${{ inputs.app-dir }}
         env:
           VERCEL_ORG_ID: ${{ inputs.vercel-org-id }}
           VERCEL_PROJECT_ID: ${{ inputs.vercel-project-id }}
@@ -93,7 +96,6 @@ jobs:
           vercel build --prod --token="${{ secrets.VERCEL_TOKEN }}"
 
       - name: Deploy Production
-        working-directory: ${{ inputs.app-dir }}
         env:
           VERCEL_ORG_ID: ${{ inputs.vercel-org-id }}
           VERCEL_PROJECT_ID: ${{ inputs.vercel-project-id }}
