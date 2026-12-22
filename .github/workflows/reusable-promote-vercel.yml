@@ -1,0 +1,56 @@
+name: "▲ Reusable Vercel Prod Promotion"
+
+on:
+  workflow_call:
+    inputs:
+      vercel-org-id:
+        description: "Vercel Team/Org ID"
+        required: true
+        type: string
+      vercel-project-id:
+        description: "Vercel Project ID"
+        required: true
+        type: string
+      node-version:
+        description: "Node.js version"
+        required: false
+        type: string
+        default: "22"
+    secrets:
+      VERCEL_TOKEN:
+        required: true
+
+jobs:
+  promote-prod:
+    name: "🚀 Deploy Production to Vercel"
+    environment: production
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ inputs.node-version }}
+
+      - name: Install Vercel CLI
+        run: npm install --global vercel@latest
+
+      - name: Pull Production Environment & Build
+        env:
+          VERCEL_ORG_ID: ${{ inputs.vercel-org-id }}
+          VERCEL_PROJECT_ID: ${{ inputs.vercel-project-id }}
+        run: |
+          vercel pull --yes --environment=production --token="${{ secrets.VERCEL_TOKEN }}"
+          vercel build --prod --token="${{ secrets.VERCEL_TOKEN }}"
+
+      - name: Deploy Production
+        env:
+          VERCEL_ORG_ID: ${{ inputs.vercel-org-id }}
+          VERCEL_PROJECT_ID: ${{ inputs.vercel-project-id }}
+        run: |
+          vercel deploy --prebuilt --prod --token="${{ secrets.VERCEL_TOKEN }}"
