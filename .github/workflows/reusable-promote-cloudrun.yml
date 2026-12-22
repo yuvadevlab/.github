@@ -1,0 +1,224 @@
+name: "🚀 Reusable Cloud Run Prod Promotion (Infisical)"
+
+on:
+  workflow_call:
+    inputs:
+      service-name:
+        description: "Production Cloud Run service name (e.g. finai-api)"
+        required: true
+        type: string
+      image-name:
+        description: "Artifact Registry image name (defaults to service-name)"
+        required: false
+        type: string
+        default: ""
+      image-tag:
+        description: "Image tag/SHA to promote"
+        required: false
+        type: string
+        default: "latest"
+      region:
+        description: "Google Cloud target region"
+        required: false
+        type: string
+        default: "us-east1"
+      port:
+        description: "Container listener port"
+        required: false
+        type: number
+        default: 4000
+      memory:
+        description: "Memory limit allocated to the container"
+        required: false
+        type: string
+        default: "512Mi"
+      cpu:
+        description: "CPU limit allocated to the container"
+        required: false
+        type: string
+        default: "1"
+      timeout:
+        description: "Request timeout in seconds (optional)"
+        required: false
+        type: number
+        default: 0
+      min-instances:
+        description: "Minimum running instances"
+        required: false
+        type: number
+        default: 0
+      max-instances:
+        description: "Maximum scale ceiling instances"
+        required: false
+        type: number
+        default: 5
+      concurrency:
+        description: "Maximum concurrent requests per instance"
+        required: false
+        type: number
+        default: 80
+      cpu-boost:
+        description: "Enable CPU boost during container startup"
+        required: false
+        type: boolean
+        default: true
+      cpu-throttling:
+        description: "Throttle CPU when container is idle"
+        required: false
+        type: boolean
+        default: true
+      allow-unauthenticated:
+        description: "Allow unauthenticated ingress traffic"
+        required: false
+        type: boolean
+        default: true
+      health-path:
+        description: "HTTP path for startup/liveness probes and smoke check"
+        required: false
+        type: string
+        default: "/api/v1/health"
+      infisical-project-slug:
+        description: "Infisical project slug"
+        required: true
+        type: string
+      infisical-env-slug:
+        description: "Infisical environment slug"
+        required: false
+        type: string
+        default: "prod"
+      infisical-secret-path:
+        description: "Infisical folder path (e.g. /api, /gateway, /engine)"
+        required: false
+        type: string
+        default: "/api"
+      env-var-keys:
+        description: "Comma/newline-separated env keys to forward from Infisical to Cloud Run"
+        required: false
+        type: string
+        default: ""
+      extra-env-vars:
+        description: "Additional literal KEY=VALUE pairs (newline-separated)"
+        required: false
+        type: string
+        default: ""
+      registry-host:
+        description: "Artifact Registry host domain"
+        required: false
+        type: string
+        default: "us-east1-docker.pkg.dev"
+      project-id:
+        description: "Google Cloud Project ID"
+        required: false
+        type: string
+        default: "project-cbe181a6-46e7-4c7c-8e8"
+      repository:
+        description: "Artifact Registry repository name"
+        required: false
+        type: string
+        default: "cloud-run-source-deploy"
+    secrets:
+      WIF_PROVIDER:
+        required: true
+      WIF_SERVICE_ACCOUNT:
+        required: true
+      INFISICAL_CLIENT_ID:
+        required: true
+      INFISICAL_CLIENT_SECRET:
+        required: true
+    outputs:
+      service-url:
+        description: "The promoted Cloud Run service URL"
+        value: ${{ jobs.promote.outputs.service-url }}
+
+jobs:
+  promote:
+    name: "🚀 Promote ${{ inputs.service-name }} (${{ inputs.image-tag }})"
+    environment: production
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      service-url: ${{ steps.deploy-run.outputs.url }}
+    steps:
+      - name: Authenticate to Google Cloud via WIF
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.WIF_PROVIDER }}
+          service_account: ${{ secrets.WIF_SERVICE_ACCOUNT }}
+
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Fetch Production Secrets from Infisical
+        uses: Infisical/secrets-action@v1
+        with:
+          method: universal
+          client-id: ${{ secrets.INFISICAL_CLIENT_ID }}
+          client-secret: ${{ secrets.INFISICAL_CLIENT_SECRET }}
+          project-slug: ${{ inputs.infisical-project-slug }}
+          env-slug: ${{ inputs.infisical-env-slug }}
+          secret-path: ${{ inputs.infisical-secret-path }}
+
+      - name: Promote Image to Production Cloud Run
+        id: deploy-run
+        shell: bash
+        env:
+          ENV_VAR_KEYS: ${{ inputs.env-var-keys }}
+          EXTRA_ENV_VARS: ${{ inputs.extra-env-vars }}
+        run: |
+          IMAGE_NAME="${{ inputs.image-name || inputs.service-name }}"
+          TAG="${{ inputs.image-tag || 'latest' }}"
+          IMAGE="${{ inputs.registry-host }}/${{ inputs.project-id }}/${{ inputs.repository }}/${IMAGE_NAME}:${TAG}"
+
+          DEPLOY_ARGS=(
+            "${{ inputs.service-name }}"
+            "--image=${IMAGE}"
+            "--region=${{ inputs.region }}"
+            "--port=${{ inputs.port }}"
+            "--memory=${{ inputs.memory }}"
+            "--cpu=${{ inputs.cpu }}"
+            "--min-instances=${{ inputs.min-instances }}"
+            "--max-instances=${{ inputs.max-instances }}"
+            "--concurrency=${{ inputs.concurrency }}"
+            "--quiet"
+          )
+
+          if [ "${{ inputs.timeout }}" -gt 0 ]; then
+            DEPLOY_ARGS+=("--timeout=${{ inputs.timeout }}")
+          fi
+          [ "${{ inputs.cpu-boost }}" = "true" ] && DEPLOY_ARGS+=("--cpu-boost")
+          [ "${{ inputs.cpu-throttling }}" = "true" ] && DEPLOY_ARGS+=("--cpu-throttling") || DEPLOY_ARGS+=("--no-cpu-throttling")
+          [ "${{ inputs.allow-unauthenticated }}" = "true" ] && DEPLOY_ARGS+=("--allow-unauthenticated") || DEPLOY_ARGS+=("--no-allow-unauthenticated")
+
+          if [ -n "${{ inputs.health-path }}" ]; then
+            DEPLOY_ARGS+=("--startup-probe=httpGet.path=${{ inputs.health-path }},httpGet.port=${{ inputs.port }},initialDelaySeconds=0,periodSeconds=10,timeoutSeconds=5,failureThreshold=3")
+            DEPLOY_ARGS+=("--liveness-probe=httpGet.path=${{ inputs.health-path }},httpGet.port=${{ inputs.port }},initialDelaySeconds=0,periodSeconds=30,timeoutSeconds=5,failureThreshold=3")
+          fi
+
+          FORMATTED_ENV=$(python3 - <<'PY'
+          import os, re
+          pairs = []
+          keys = [k.strip() for k in re.split(r'[,\n]+', os.environ.get('ENV_VAR_KEYS', '')) if k.strip()]
+          for k in keys:
+              v = os.environ.get(k)
+              if v is not None and v != '':
+                  pairs.append(f"{k}={v}")
+          for line in os.environ.get('EXTRA_ENV_VARS', '').splitlines():
+              line = line.strip()
+              if line and '=' in line:
+                  pairs.append(line)
+          print('^;;^' + ';;'.join(pairs) if pairs else '')
+          PY
+          )
+          if [ -n "$FORMATTED_ENV" ]; then
+            DEPLOY_ARGS+=("--set-env-vars=${FORMATTED_ENV}")
+          fi
+
+          gcloud run deploy "${DEPLOY_ARGS[@]}"
+          SERVICE_URL=$(gcloud run services describe "${{ inputs.service-name }}" --region="${{ inputs.region }}" --format="value(status.url)")
+          echo "url=${SERVICE_URL}" >> "$GITHUB_OUTPUT"
+
+      - name: Smoke Check Prod Health Endpoint
+        if: inputs.health-path != ''
+        run: curl -fsS --retry 3 --retry-delay 5 "${{ steps.deploy-run.outputs.url }}${{ inputs.health-path }}"
