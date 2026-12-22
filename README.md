@@ -28,10 +28,15 @@ GitHub automatically surfaces templates, community health files, and workflows d
 │   ├── actions/
 │   │   └── setup-devlab-env/       # Composite action for Node 22, pnpm 12.5.1, uv & Turbo cache
 │   ├── workflows/
-│   │   ├── reusable-ci.yml         # Shared callable CI workflow for monorepos and microservices
-│   │   ├── reusable-docker.yml     # Shared callable Docker build verification workflow
-│   │   ├── reusable-pr-lint.yml    # Shared branch naming & conventional commits linting
-│   │   └── validate.yml            # Self-validation CI checking YAML syntax & action integrity
+│   │   ├── reusable-ci.yml              # Shared callable CI workflow for monorepos and microservices
+│   │   ├── reusable-deploy-cloudrun.yml # Cloud Run Staging build & deploy (Infisical-backed)
+│   │   ├── reusable-deploy-vercel.yml   # Vercel Staging web deploy
+│   │   ├── reusable-docker.yml          # Shared callable Docker build verification workflow
+│   │   ├── reusable-docs-ci.yml         # Shared Markdown/Mermaid docs validation
+│   │   ├── reusable-pr-lint.yml         # Shared branch naming & conventional commits linting
+│   │   ├── reusable-promote-cloudrun.yml# Manual workflow_dispatch Cloud Run Prod promotion (Infisical)
+│   │   ├── reusable-promote-vercel.yml  # Manual workflow_dispatch Vercel Prod promotion
+│   │   └── validate.yml                 # Self-validation CI checking YAML syntax & action integrity
 │   ├── dependabot.yml              # Weekly automated updates for GitHub Actions
 │   └── pull_request_template.md    # Universal polyglot PR template with verification checklists
 ├── profile/
@@ -112,6 +117,15 @@ jobs:
   lint-pr:
     uses: yuvadevlab/.github/.github/workflows/reusable-pr-lint.yml@main
 ```
+
+### 5. Cloud Run & Vercel Deploy / Manual Prod Promotion
+
+All runtime secrets are fetched from **Infisical Cloud** via `Infisical/secrets-action@v1.0.18` using Universal Auth (`INFISICAL_CLIENT_ID`, `INFISICAL_CLIENT_SECRET`):
+
+- **Staging Cloud Run (auto on `main`):** `reusable-deploy-cloudrun.yml@main`
+- **Prod Cloud Run (manual `workflow_dispatch`):** `reusable-promote-cloudrun.yml@main`
+- **Staging Vercel (auto on `main`):** `reusable-deploy-vercel.yml@main`
+- **Prod Vercel (manual `workflow_dispatch`):** `reusable-promote-vercel.yml@main`
 
 ---
 
