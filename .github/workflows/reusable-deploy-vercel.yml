@@ -1,4 +1,4 @@
-name: "▲ Reusable Vercel Deployment (Staging -> Prod)"
+name: "▲ Reusable Vercel Deployment (Staging)"
 
 on:
   workflow_call:
@@ -67,38 +67,3 @@ jobs:
           vercel alias set "${DEPLOY_URL}" "${{ inputs.staging-alias }}" --token="${{ secrets.VERCEL_TOKEN }}"
           sleep 3
           curl -fsS --retry 5 --retry-delay 3 --retry-all-errors "https://${{ inputs.staging-alias }}" > /dev/null
-
-  promote-prod:
-    name: "🚀 Deploy Production to Vercel"
-    needs: [build-and-deploy-staging]
-    environment: production
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout Code
-        uses: actions/checkout@v4
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: ${{ inputs.node-version }}
-
-      - name: Install Vercel CLI
-        run: npm install --global vercel@latest
-
-      - name: Pull Production Environment & Build
-        env:
-          VERCEL_ORG_ID: ${{ inputs.vercel-org-id }}
-          VERCEL_PROJECT_ID: ${{ inputs.vercel-project-id }}
-        run: |
-          vercel pull --yes --environment=production --token="${{ secrets.VERCEL_TOKEN }}"
-          vercel build --prod --token="${{ secrets.VERCEL_TOKEN }}"
-
-      - name: Deploy Production
-        env:
-          VERCEL_ORG_ID: ${{ inputs.vercel-org-id }}
-          VERCEL_PROJECT_ID: ${{ inputs.vercel-project-id }}
-        run: |
-          vercel deploy --prebuilt --prod --token="${{ secrets.VERCEL_TOKEN }}"
