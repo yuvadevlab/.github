@@ -211,6 +211,7 @@ jobs:
         env:
           ENV_VAR_KEYS: ${{ inputs.env-var-keys }}
           EXTRA_ENV_VARS: ${{ inputs.extra-env-vars }}
+          TIMEOUT_SECONDS: ${{ inputs.timeout }}
         run: |
           DEPLOY_ARGS=(
             "${{ inputs.service-name }}"
@@ -225,8 +226,8 @@ jobs:
             "--quiet"
           )
 
-          if [ "${{ inputs.timeout }}" -gt 0 ]; then
-            DEPLOY_ARGS+=("--timeout=${{ inputs.timeout }}")
+          if [ "$TIMEOUT_SECONDS" -gt 0 ]; then
+            DEPLOY_ARGS+=("--timeout=${TIMEOUT_SECONDS}")
           fi
           [ "${{ inputs.cpu-boost }}" = "true" ] && DEPLOY_ARGS+=("--cpu-boost")
           [ "${{ inputs.cpu-throttling }}" = "true" ] && DEPLOY_ARGS+=("--cpu-throttling") || DEPLOY_ARGS+=("--no-cpu-throttling")
