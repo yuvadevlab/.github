@@ -1,12 +1,17 @@
-name: "🚢 Reusable Cloud Run Deployment"
+name: "🚢 Reusable Cloud Run Build & Deploy (Infisical)"
 
 on:
   workflow_call:
     inputs:
       service-name:
-        description: "Cloud Run service identifier"
+        description: "Cloud Run service name (e.g. finai-api-staging)"
         required: true
         type: string
+      image-name:
+        description: "Artifact Registry image name (defaults to service-name)"
+        required: false
+        type: string
+        default: ""
       dockerfile:
         description: "Path to Dockerfile"
         required: false
@@ -17,6 +22,11 @@ on:
         required: false
         type: string
         default: "."
+      environment:
+        description: "GitHub Environment name"
+        required: false
+        type: string
+        default: "staging"
       region:
         description: "Google Cloud target region"
         required: false
@@ -28,7 +38,7 @@ on:
         type: number
         default: 4000
       memory:
-        description: "Memory limit allocated to the container (e.g. 512Mi, 1Gi, 2Gi)"
+        description: "Memory limit allocated to the container (e.g. 512Mi, 1Gi)"
         required: false
         type: string
         default: "512Mi"
@@ -37,8 +47,13 @@ on:
         required: false
         type: string
         default: "1"
+      timeout:
+        description: "Request timeout in seconds (optional)"
+        required: false
+        type: number
+        default: 0
       min-instances:
-        description: "Minimum running instances (0 for scale-to-zero, 1 for warm)"
+        description: "Minimum running instances (0 for scale-to-zero)"
         required: false
         type: number
         default: 0
@@ -67,13 +82,33 @@ on:
         required: false
         type: boolean
         default: true
-      env-vars:
-        description: "Newline or delimiter-separated environment variables KEY=VALUE"
+      health-path:
+        description: "HTTP path for startup/liveness probes and smoke check"
+        required: false
+        type: string
+        default: "/api/v1/health"
+      infisical-project-slug:
+        description: "Infisical project slug (e.g. fin-ai-b-hwl)"
         required: false
         type: string
         default: ""
-      secrets:
-        description: "Newline or comma-separated Secret Manager bindings ENV_VAR=SECRET_NAME:latest"
+      infisical-env-slug:
+        description: "Infisical environment slug (dev, staging, prod)"
+        required: false
+        type: string
+        default: "staging"
+      infisical-secret-path:
+        description: "Infisical folder path (e.g. /api, /gateway, /engine)"
+        required: false
+        type: string
+        default: "/api"
+      env-var-keys:
+        description: "Comma/newline-separated env keys to forward from Infisical to Cloud Run"
+        required: false
+        type: string
+        default: ""
+      extra-env-vars:
+        description: "Additional literal KEY=VALUE pairs (newline-separated)"
         required: false
         type: string
         default: ""
@@ -94,14 +129,16 @@ on:
         default: "cloud-run-source-deploy"
     secrets:
       WIF_PROVIDER:
-        description: "Workload Identity Federation Provider resource name"
         required: true
       WIF_SERVICE_ACCOUNT:
-        description: "Target GCP Service Account email"
         required: true
+      INFISICAL_CLIENT_ID:
+        required: false
+      INFISICAL_CLIENT_SECRET:
+        required: false
     outputs:
       image-tag:
-        description: "The built container image tag in Artifact Registry"
+        description: "The built immutable container image tag"
         value: ${{ jobs.deploy.outputs.image-tag }}
       service-url:
         description: "The deployed Cloud Run service URL"
@@ -109,15 +146,9 @@ on:
 
 jobs:
   deploy:
-    name: "🚢 Deploy to Cloud Run (${{ github.ref_name == 'main' && 'PROD' || 'DEV' }})"
+    name: "🧪 Build & Deploy ${{ inputs.service-name }} (${{ inputs.region }})"
+    environment: ${{ inputs.environment }}
     runs-on: ubuntu-latest
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (!contains(github.event.head_commit.message, 'sync/main-to-dev') &&
-       !contains(github.event.head_commit.message, 'reverse merge') &&
-       !contains(github.event.head_commit.message, 'merge main into dev') &&
-       !contains(github.event.head_commit.message, 'Merge branch ''main'' into dev') &&
-       !contains(github.event.head_commit.message, 'chore(sync)'))
     permissions:
       contents: read
       id-token: write
@@ -129,34 +160,30 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Authenticate to Google Cloud via WIF
-        id: auth
-        uses: google-github-actions/auth@v3
+        uses: google-github-actions/auth@v2
         with:
           workload_identity_provider: ${{ secrets.WIF_PROVIDER }}
           service_account: ${{ secrets.WIF_SERVICE_ACCOUNT }}
 
       - name: Set up Cloud SDK
-        uses: google-github-actions/setup-gcloud@v3
+        uses: google-github-actions/setup-gcloud@v2
 
-      - name: Configure Docker for Google Artifact Registry
-        run: |
-          gcloud auth configure-docker ${{ inputs.registry-host }} --quiet
+      - name: Configure Artifact Registry
+        run: gcloud auth configure-docker "${{ inputs.registry-host }}" --quiet
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
+        uses: docker/setup-buildx-action@v3
 
       - name: Compute Image Metadata
         id: meta
         run: |
-          IMAGE_BASE="${{ inputs.registry-host }}/${{ inputs.project-id }}/${{ inputs.repository }}/${{ inputs.service-name }}"
-          IMAGE_TAG="${IMAGE_BASE}:${{ github.sha }}"
-          IMAGE_LATEST="${IMAGE_BASE}:latest"
-          echo "tag=${IMAGE_TAG}" >> "$GITHUB_OUTPUT"
-          echo "latest=${IMAGE_LATEST}" >> "$GITHUB_OUTPUT"
+          IMAGE_NAME="${{ inputs.image-name || inputs.service-name }}"
+          IMAGE_BASE="${{ inputs.registry-host }}/${{ inputs.project-id }}/${{ inputs.repository }}/${IMAGE_NAME}"
+          echo "tag=${IMAGE_BASE}:${{ github.sha }}" >> "$GITHUB_OUTPUT"
+          echo "latest=${IMAGE_BASE}:latest" >> "$GITHUB_OUTPUT"
 
-      - name: Build and Push Container with Buildx
-        id: build-push
-        uses: docker/build-push-action@v7
+      - name: Build and Push Immutable Container
+        uses: docker/build-push-action@v6
         with:
           context: ${{ inputs.context }}
           file: ${{ inputs.dockerfile }}
@@ -167,12 +194,24 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      - name: Deploy Container to Google Cloud Run
+      - name: Fetch Runtime Secrets from Infisical
+        if: inputs.infisical-project-slug != ''
+        uses: Infisical/secrets-action@v1
+        with:
+          method: universal
+          client-id: ${{ secrets.INFISICAL_CLIENT_ID }}
+          client-secret: ${{ secrets.INFISICAL_CLIENT_SECRET }}
+          project-slug: ${{ inputs.infisical-project-slug }}
+          env-slug: ${{ inputs.infisical-env-slug }}
+          secret-path: ${{ inputs.infisical-secret-path }}
+
+      - name: Deploy Container to Cloud Run
         id: deploy-run
         shell: bash
         env:
-          RAW_ENV_VARS: ${{ inputs.env-vars }}
-          RAW_SECRETS: ${{ inputs.secrets }}
+          ENV_VAR_KEYS: ${{ inputs.env-var-keys }}
+          EXTRA_ENV_VARS: ${{ inputs.extra-env-vars }}
+          TIMEOUT_SECONDS: ${{ inputs.timeout }}
         run: |
           DEPLOY_ARGS=(
             "${{ inputs.service-name }}"
@@ -187,42 +226,41 @@ jobs:
             "--quiet"
           )
 
-          if [ "${{ inputs.cpu-boost }}" = "true" ]; then
-            DEPLOY_ARGS+=("--cpu-boost")
+          if [ "$TIMEOUT_SECONDS" -gt 0 ]; then
+            DEPLOY_ARGS+=("--timeout=${TIMEOUT_SECONDS}")
+          fi
+          [ "${{ inputs.cpu-boost }}" = "true" ] && DEPLOY_ARGS+=("--cpu-boost")
+          [ "${{ inputs.cpu-throttling }}" = "true" ] && DEPLOY_ARGS+=("--cpu-throttling") || DEPLOY_ARGS+=("--no-cpu-throttling")
+          [ "${{ inputs.allow-unauthenticated }}" = "true" ] && DEPLOY_ARGS+=("--allow-unauthenticated") || DEPLOY_ARGS+=("--no-allow-unauthenticated")
+
+          if [ -n "${{ inputs.health-path }}" ]; then
+            DEPLOY_ARGS+=("--startup-probe=httpGet.path=${{ inputs.health-path }},httpGet.port=${{ inputs.port }},initialDelaySeconds=0,periodSeconds=10,timeoutSeconds=5,failureThreshold=3")
+            DEPLOY_ARGS+=("--liveness-probe=httpGet.path=${{ inputs.health-path }},httpGet.port=${{ inputs.port }},initialDelaySeconds=0,periodSeconds=30,timeoutSeconds=5,failureThreshold=3")
           fi
 
-          if [ "${{ inputs.cpu-throttling }}" = "true" ]; then
-            DEPLOY_ARGS+=("--cpu-throttling")
-          else
-            DEPLOY_ARGS+=("--no-cpu-throttling")
+          FORMATTED_ENV=$(python3 - <<'PY'
+          import os, re
+          pairs = []
+          keys = [k.strip() for k in re.split(r'[,\n]+', os.environ.get('ENV_VAR_KEYS', '')) if k.strip()]
+          for k in keys:
+              v = os.environ.get(k)
+              if v is not None and v != '':
+                  pairs.append(f"{k}={v}")
+          for line in os.environ.get('EXTRA_ENV_VARS', '').splitlines():
+              line = line.strip()
+              if line and '=' in line:
+                  pairs.append(line)
+          print('^;;^' + ';;'.join(pairs) if pairs else '')
+          PY
+          )
+          if [ -n "$FORMATTED_ENV" ]; then
+            DEPLOY_ARGS+=("--set-env-vars=${FORMATTED_ENV}")
           fi
 
-          if [ "${{ inputs.allow-unauthenticated }}" = "true" ]; then
-            DEPLOY_ARGS+=("--allow-unauthenticated")
-          else
-            DEPLOY_ARGS+=("--no-allow-unauthenticated")
-          fi
-
-          # Format and attach environment variables safely with ^;;^ delimiter
-          if [ -n "$RAW_ENV_VARS" ]; then
-            FORMATTED_ENV=$(python3 -c "import os; raw = os.environ.get('RAW_ENV_VARS', ''); lines = [l.strip() for l in raw.splitlines() if l.strip()]; print('^;;^' + ';;'.join(lines)) if lines else None")
-            if [ -n "$FORMATTED_ENV" ] && [ "$FORMATTED_ENV" != "None" ]; then
-              DEPLOY_ARGS+=("--set-env-vars=${FORMATTED_ENV}")
-            fi
-          fi
-
-          # Format and attach Google Secret Manager bindings safely
-          if [ -n "$RAW_SECRETS" ]; then
-            FORMATTED_SECRETS=$(python3 -c "import os; raw = os.environ.get('RAW_SECRETS', ''); lines = [l.strip() for l in raw.splitlines() if l.strip()]; print('^;;^' + ';;'.join(lines)) if lines else None")
-            if [ -n "$FORMATTED_SECRETS" ] && [ "$FORMATTED_SECRETS" != "None" ]; then
-              DEPLOY_ARGS+=("--set-secrets=${FORMATTED_SECRETS}")
-            fi
-          fi
-
-          echo "Executing: gcloud run deploy ${DEPLOY_ARGS[0]} [options...]"
           gcloud run deploy "${DEPLOY_ARGS[@]}"
-
-          # Extract service URL
           SERVICE_URL=$(gcloud run services describe "${{ inputs.service-name }}" --region="${{ inputs.region }}" --format="value(status.url)")
           echo "url=${SERVICE_URL}" >> "$GITHUB_OUTPUT"
-          echo "Successfully deployed to: ${SERVICE_URL}"
+
+      - name: Smoke Check Health Endpoint
+        if: inputs.health-path != ''
+        run: curl -fsS --retry 3 --retry-delay 5 "${{ steps.deploy-run.outputs.url }}${{ inputs.health-path }}"
