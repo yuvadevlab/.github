@@ -1,0 +1,183 @@
+name: "🔍 Reusable Monorepo Change Detector"
+
+on:
+  workflow_call:
+    inputs:
+      target-dir:
+        description: "Workspace directory of the deployable app/service (e.g. apps/api, apps/web, apps/gateway)"
+        required: true
+        type: string
+      extra-paths:
+        description: "Optional comma-separated extra path prefixes or exact files that always trigger deploy (e.g. prisma/,Dockerfile.api,.github/workflows/deploy-api.yml)"
+        required: false
+        type: string
+        default: ""
+      migrations-paths:
+        description: "Optional comma-separated path prefixes for Prisma migrations"
+        required: false
+        type: string
+        default: "prisma/,packages/database/prisma/"
+    outputs:
+      should-deploy:
+        description: "Whether the target app/service (or any transitive workspace dependency) changed"
+        value: ${{ jobs.detect.outputs.should-deploy }}
+      migrations-changed:
+        description: "Whether any Prisma migration/schema path changed"
+        value: ${{ jobs.detect.outputs.migrations-changed }}
+      watched-dirs:
+        description: "Space-separated list of dynamically resolved workspace directories"
+        value: ${{ jobs.detect.outputs.watched-dirs }}
+
+jobs:
+  detect:
+    name: "🔍 Detect Changes (${{ inputs.target-dir }})"
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      should-deploy: ${{ steps.check.outputs.should-deploy }}
+      migrations-changed: ${{ steps.check.outputs.migrations-changed }}
+      watched-dirs: ${{ steps.check.outputs.watched-dirs }}
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Compute Transitive Workspace Graph & Diff
+        id: check
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+          TARGET_DIR: ${{ inputs.target-dir }}
+          EXTRA_PATHS: ${{ inputs.extra-paths }}
+          MIGRATIONS_PATHS: ${{ inputs.migrations-paths }}
+        run: |
+          node <<'EOF'
+          const fs = require("node:fs");
+          const path = require("node:path");
+          const { execFileSync } = require("node:child_process");
+
+          const outputFile = process.env.GITHUB_OUTPUT;
+          const setOutput = (key, value) => {
+            fs.appendFileSync(outputFile, `${key}=${value}\n`, "utf8");
+          };
+
+          const eventName = process.env.EVENT_NAME || "";
+          const baseSha = process.env.BASE_SHA || "";
+          const headSha = process.env.HEAD_SHA || "HEAD";
+          const targetDir = (process.env.TARGET_DIR || "").replace(/^\.\/|\/+$/g, "");
+          const extraPaths = (process.env.EXTRA_PATHS || "")
+            .split(",")
+            .map((p) => p.trim().replace(/^\.\//, ""))
+            .filter(Boolean);
+          const migrationPaths = (process.env.MIGRATIONS_PATHS || "")
+            .split(",")
+            .map((p) => p.trim().replace(/^\.\//, ""))
+            .filter(Boolean);
+
+          // Manual triggers always deploy.
+          if (eventName === "workflow_dispatch") {
+            console.log("Manual workflow_dispatch detected -> should-deploy=true");
+            setOutput("should-deploy", "true");
+            setOutput("migrations-changed", "true");
+            setOutput("watched-dirs", targetDir);
+            process.exit(0);
+          }
+
+          // Discover workspace packages under apps/, packages/, services/ without requiring pnpm install.
+          const roots = ["apps", "packages", "services"];
+          const nameToDir = new Map();
+          const dirToDeps = new Map();
+
+          for (const root of roots) {
+            if (!fs.existsSync(root) || !fs.statSync(root).isDirectory()) continue;
+            for (const entry of fs.readdirSync(root)) {
+              const dir = path.posix.join(root, entry);
+              const pkgPath = path.join(dir, "package.json");
+              if (!fs.existsSync(pkgPath)) continue;
+              const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf8"));
+              if (pkg.name) {
+                nameToDir.set(pkg.name, dir);
+              }
+              const depNames = new Set();
+              for (const section of ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"]) {
+                const deps = pkg[section] || {};
+                for (const depName of Object.keys(deps)) {
+                  depNames.add(depName);
+                }
+              }
+              dirToDeps.set(dir, depNames);
+            }
+          }
+
+          // Traverse transitive internal dependencies from targetDir.
+          const watchedDirs = new Set([targetDir]);
+          const queue = [targetDir];
+          while (queue.length > 0) {
+            const current = queue.shift();
+            const deps = dirToDeps.get(current);
+            if (!deps) continue;
+            for (const depName of deps) {
+              const depDir = nameToDir.get(depName);
+              if (depDir && !watchedDirs.has(depDir)) {
+                watchedDirs.add(depDir);
+                queue.push(depDir);
+              }
+            }
+          }
+
+          const watchedList = Array.from(watchedDirs).sort();
+          console.log("Dynamically resolved watched dirs:", watchedList.join(", "));
+          setOutput("watched-dirs", watchedList.join(" "));
+
+          // Fail safe if base SHA is unavailable (new branch, initial push, or force-push rewrite).
+          const isZeroSha = /^0+$/.test(baseSha);
+          if (!baseSha || isZeroSha) {
+            console.log("Base SHA missing or all zeros -> fail-safe should-deploy=true");
+            setOutput("should-deploy", "true");
+            setOutput("migrations-changed", "true");
+            process.exit(0);
+          }
+
+          try {
+            execFileSync("git", ["cat-file", "-e", `${baseSha}^{commit}`], { stdio: "ignore" });
+          } catch {
+            console.log(`Base commit ${baseSha} not found locally -> fail-safe should-deploy=true`);
+            setOutput("should-deploy", "true");
+            setOutput("migrations-changed", "true");
+            process.exit(0);
+          }
+
+          const diffOutput = execFileSync("git", ["diff", "--name-only", baseSha, headSha], {
+            encoding: "utf8",
+          });
+          const changedFiles = diffOutput
+            .split(/\r?\n/)
+            .map((line) => line.trim())
+            .filter(Boolean);
+
+          console.log(`Changed files (${changedFiles.length}):`);
+          for (const file of changedFiles) console.log(`  - ${file}`);
+
+          const matchesPrefix = (file, prefix) => {
+            if (prefix.endsWith("/")) return file.startsWith(prefix);
+            return file === prefix || file.startsWith(`${prefix}/`);
+          };
+
+          const shouldDeploy = changedFiles.some(
+            (file) =>
+              watchedList.some((dir) => matchesPrefix(file, `${dir}/`)) ||
+              extraPaths.some((extra) => matchesPrefix(file, extra))
+          );
+
+          const migrationsChanged = changedFiles.some((file) =>
+            migrationPaths.some((mp) => matchesPrefix(file, mp))
+          );
+
+          console.log(`Result: should-deploy=${shouldDeploy}, migrations-changed=${migrationsChanged}`);
+          setOutput("should-deploy", String(shouldDeploy));
+          setOutput("migrations-changed", String(migrationsChanged));
+          EOF
