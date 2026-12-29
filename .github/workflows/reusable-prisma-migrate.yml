@@ -1,0 +1,130 @@
+name: "🛡️ Reusable Safe Prisma Migration (Zero Data Loss)"
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: "GitHub Environment name (e.g. staging, production)"
+        required: true
+        type: string
+      schema-path:
+        description: "Path to Prisma schema file"
+        required: false
+        type: string
+        default: "./prisma/schema.prisma"
+      migrations-dir:
+        description: "Directory containing committed Prisma SQL migrations"
+        required: false
+        type: string
+        default: "./prisma/migrations"
+      node-version:
+        description: "Node.js version"
+        required: false
+        type: string
+        default: "22"
+      infisical-project-slug:
+        description: "Infisical project slug"
+        required: true
+        type: string
+      infisical-env-slug:
+        description: "Infisical environment slug (staging, prod)"
+        required: true
+        type: string
+      infisical-secret-path:
+        description: "Infisical folder path (e.g. /api)"
+        required: false
+        type: string
+        default: "/api"
+      allow-destructive:
+        description: "Explicit override to permit DROP/TRUNCATE/broad DELETE SQL"
+        required: false
+        type: boolean
+        default: false
+    secrets:
+      INFISICAL_CLIENT_ID:
+        required: true
+      INFISICAL_CLIENT_SECRET:
+        required: true
+
+concurrency:
+  group: prisma-migrate-${{ inputs.infisical-project-slug }}-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    name: "🛡️ Migrate DB (${{ inputs.environment }})"
+    environment: ${{ inputs.environment }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Guard Against Destructive SQL
+        if: ${{ !inputs.allow-destructive }}
+        shell: bash
+        run: |
+          if [ ! -d "${{ inputs.migrations-dir }}" ]; then
+            echo "No migrations directory found at ${{ inputs.migrations-dir }}. Skipping migration."
+            exit 0
+          fi
+          DESTRUCTIVE_HITS="$(grep -rniE '\b(DROP\s+TABLE|DROP\s+SCHEMA|DROP\s+DATABASE|DROP\s+COLUMN|TRUNCATE\s+|DELETE\s+FROM\s+[a-zA-Z0-9_."]+\s*;)' "${{ inputs.migrations-dir }}" || true)"
+          if [ -n "$DESTRUCTIVE_HITS" ]; then
+            echo "::error::Destructive SQL detected in Prisma migrations. Refusing automatic rollout to protect data."
+            echo "$DESTRUCTIVE_HITS"
+            echo "Use Expand-and-Contract, or explicitly re-run with allow-destructive=true after taking a DB snapshot."
+            exit 1
+          fi
+          echo "Destructive SQL safety check passed."
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ inputs.node-version }}
+          cache: pnpm
+
+      - name: Install Dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Fetch Database Secrets from Infisical
+        uses: Infisical/secrets-action@v1.0.18
+        with:
+          method: universal
+          client-id: ${{ secrets.INFISICAL_CLIENT_ID }}
+          client-secret: ${{ secrets.INFISICAL_CLIENT_SECRET }}
+          project-slug: ${{ inputs.infisical-project-slug }}
+          env-slug: ${{ inputs.infisical-env-slug }}
+          secret-path: ${{ inputs.infisical-secret-path }}
+
+      - name: Check Migration Status (Before)
+        shell: bash
+        run: |
+          if [ -n "${DIRECT_URL:-}" ]; then
+            export DATABASE_URL="$DIRECT_URL"
+          fi
+          if [ -z "${DATABASE_URL:-}" ]; then
+            echo "::error::DATABASE_URL (or DIRECT_URL) is required for Prisma migrations."
+            exit 1
+          fi
+          pnpm exec prisma migrate status --schema="${{ inputs.schema-path }}" || true
+
+      - name: Apply Pending Migrations (prisma migrate deploy)
+        shell: bash
+        run: |
+          if [ -n "${DIRECT_URL:-}" ]; then
+            echo "Using unpooled DIRECT_URL for advisory lock safety."
+            export DATABASE_URL="$DIRECT_URL"
+          fi
+          pnpm exec prisma migrate deploy --schema="${{ inputs.schema-path }}"
+
+      - name: Verify Migration Status (After)
+        shell: bash
+        run: |
+          if [ -n "${DIRECT_URL:-}" ]; then
+            export DATABASE_URL="$DIRECT_URL"
+          fi
+          pnpm exec prisma migrate status --schema="${{ inputs.schema-path }}"
