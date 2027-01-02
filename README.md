@@ -31,9 +31,11 @@ GitHub automatically surfaces templates, community health files, and workflows d
 │   │   ├── reusable-ci.yml              # Shared callable CI workflow for monorepos and microservices
 │   │   ├── reusable-deploy-cloudrun.yml # Cloud Run Staging build & deploy (Infisical-backed)
 │   │   ├── reusable-deploy-vercel.yml   # Vercel Staging web deploy
+│   │   ├── reusable-detect-changes.yml  # Dynamic monorepo change detection for deploy workflows
 │   │   ├── reusable-docker.yml          # Shared callable Docker build verification workflow
 │   │   ├── reusable-docs-ci.yml         # Shared Markdown/Mermaid docs validation
 │   │   ├── reusable-pr-lint.yml         # Shared branch naming & conventional commits linting
+│   │   ├── reusable-prisma-migrate.yml  # Safe Prisma migration runner with pending-only destructive guard
 │   │   ├── reusable-promote-cloudrun.yml# Manual workflow_dispatch Cloud Run Prod promotion (Infisical)
 │   │   ├── reusable-promote-vercel.yml  # Manual workflow_dispatch Vercel Prod promotion
 │   │   └── validate.yml                 # Self-validation CI checking YAML syntax & action integrity
