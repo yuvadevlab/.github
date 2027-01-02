@@ -61,23 +61,6 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      - name: Guard Against Destructive SQL
-        if: ${{ !inputs.allow-destructive }}
-        shell: bash
-        run: |
-          if [ ! -d "${{ inputs.migrations-dir }}" ]; then
-            echo "No migrations directory found at ${{ inputs.migrations-dir }}. Skipping migration."
-            exit 0
-          fi
-          DESTRUCTIVE_HITS="$(grep -rniE '\b(DROP\s+TABLE|DROP\s+SCHEMA|DROP\s+DATABASE|DROP\s+COLUMN|TRUNCATE\s+|DELETE\s+FROM\s+[a-zA-Z0-9_."]+\s*;)' "${{ inputs.migrations-dir }}" || true)"
-          if [ -n "$DESTRUCTIVE_HITS" ]; then
-            echo "::error::Destructive SQL detected in Prisma migrations. Refusing automatic rollout to protect data."
-            echo "$DESTRUCTIVE_HITS"
-            echo "Use Expand-and-Contract, or explicitly re-run with allow-destructive=true after taking a DB snapshot."
-            exit 1
-          fi
-          echo "Destructive SQL safety check passed."
-
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
 
@@ -100,7 +83,7 @@ jobs:
           env-slug: ${{ inputs.infisical-env-slug }}
           secret-path: ${{ inputs.infisical-secret-path }}
 
-      - name: Check Migration Status (Before)
+      - name: Check Migration Status & Guard Pending Destructive SQL
         shell: bash
         run: |
           if [ -n "${DIRECT_URL:-}" ]; then
@@ -110,7 +93,53 @@ jobs:
             echo "::error::DATABASE_URL (or DIRECT_URL) is required for Prisma migrations."
             exit 1
           fi
-          pnpm exec prisma migrate status --schema="${{ inputs.schema-path }}" || true
+
+          set +e
+          STATUS_OUT="$(pnpm exec prisma migrate status --schema="${{ inputs.schema-path }}" 2>&1)"
+          STATUS_RC=$?
+          set -e
+          echo "$STATUS_OUT"
+
+          if [ "${{ inputs.allow-destructive }}" = "true" ]; then
+            echo "allow-destructive=true provided; skipping destructive SQL guard."
+            exit 0
+          fi
+
+          if [ ! -d "${{ inputs.migrations-dir }}" ]; then
+            echo "No migrations directory found at ${{ inputs.migrations-dir }}. Skipping guard."
+            exit 0
+          fi
+
+          if [ "$STATUS_RC" -eq 0 ]; then
+            echo "Database schema is up to date; no pending migrations to check."
+            exit 0
+          fi
+
+          DESTRUCTIVE_REGEX='\b(DROP\s+TABLE|DROP\s+SCHEMA|DROP\s+DATABASE|DROP\s+COLUMN|TRUNCATE\s+|DELETE\s+FROM\s+[a-zA-Z0-9_."]+\s*;)'
+          DESTRUCTIVE_HITS=""
+
+          if echo "$STATUS_OUT" | grep -q "not yet been applied"; then
+            PENDING_MIGRATIONS="$(echo "$STATUS_OUT" | awk '/not yet been applied/{flag=1; next} flag && /^[[:space:]]*[0-9]+_/{gsub(/^[[:space:]]+|[[:space:]]+$/, ""); print}')"
+            for mig in $PENDING_MIGRATIONS; do
+              SQL_FILE="${{ inputs.migrations-dir }}/${mig}/migration.sql"
+              if [ -f "$SQL_FILE" ]; then
+                HITS="$(grep -niE "$DESTRUCTIVE_REGEX" "$SQL_FILE" || true)"
+                if [ -n "$HITS" ]; then
+                  DESTRUCTIVE_HITS="${DESTRUCTIVE_HITS}${SQL_FILE}: ${HITS}"$'\n'
+                fi
+              fi
+            done
+          else
+            DESTRUCTIVE_HITS="$(grep -rniE "$DESTRUCTIVE_REGEX" "${{ inputs.migrations-dir }}" || true)"
+          fi
+
+          if [ -n "$DESTRUCTIVE_HITS" ]; then
+            echo "::error::Destructive SQL detected in pending Prisma migrations. Refusing automatic rollout to protect data."
+            echo "$DESTRUCTIVE_HITS"
+            echo "Explicitly re-run with allow-destructive=true after taking a DB snapshot."
+            exit 1
+          fi
+          echo "Destructive SQL safety check passed for pending migrations."
 
       - name: Apply Pending Migrations (prisma migrate deploy)
         shell: bash
