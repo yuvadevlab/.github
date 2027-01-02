@@ -15,13 +15,9 @@ body:
       options:
         - "devlab-portal (Central Control Plane / Web Console)"
         - "devlab-shared (Design System / SDK / Core Packages)"
+        - "devlab-ai-studio (Unified AI Gateway / Control Plane)"
         - "fin-ai"
-        - "orchestr-ai"
-        - "devlab-logs"
-        - "knowledg-ai (Planned)"
-        - "devlab-guard"
-        - "incident-ai"
-        - "devlab-ops (Operational CLI & Runner)"
+        - "quant-ai"
         - "Cross-Cutting Ecosystem Feature"
     validations:
       required: true

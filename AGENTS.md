@@ -55,16 +55,14 @@ Master instructions and ecosystem invariants for AI agents (Antigravity, Claude 
 
 | Repository                                                     | Primary Stack                                  | Scope                                 |
 | -------------------------------------------------------------- | ---------------------------------------------- | ------------------------------------- |
-| [`devlab-portal`](https://github.com/yuvadevlab/devlab-portal) | TypeScript (Next.js 15, NestJS 11, Prisma)     | Control Plane & Process Orchestration |
-| [`devlab-shared`](https://github.com/yuvadevlab/devlab-shared) | TypeScript (Design System, Tokens, Supervisor) | Core Shared Libraries & Packages      |
-| [`fin-ai`](https://github.com/yuvadevlab/fin-ai)                 | TypeScript (Next.js, NestJS, Prisma)           | Financial Intelligence & Analytics    |
-| [`orchestr-ai`](https://github.com/yuvadevlab/orchestr-ai)       | TypeScript (Next.js, Fastify, gRPC)            | Multi-Agent Orchestration Swarm       |
-| [`devlab-logs`](https://github.com/yuvadevlab/devlab-logs)     | TypeScript (Next.js, Express, pgvector)        | Centralized Telemetry & Observability |
-| [`knowledg-ai`](https://github.com/yuvadevlab/knowledg-ai)     | TypeScript + Python (FastAPI) (Planned)        | Enterprise Knowledge & Semantic RAG   |
-| [`devlab-guard`](https://github.com/yuvadevlab/devlab-guard)   | Python (FastAPI, Tree-sitter)                  | AI Security Guardrails                |
-| [`incident-ai`](https://github.com/yuvadevlab/incident-ai)       | TypeScript (FSM, Docker Sandboxing)            | Automated SRE Incident Triage         |
-| [`devlab-ops`](https://github.com/yuvadevlab/devlab-ops)       | Go / Shell / Docker                            | Production Host & Worktree CLI        |
-| [`.github`](https://github.com/yuvadevlab/.github)             | GitHub Actions, YAML, Markdown                 | Org Defaults, Workflows & Templates   |
+| [`devlab-portal`](https://github.com/yuvadevlab/devlab-portal)       | TypeScript (Next.js 15, NestJS 11, Prisma)     | Control Plane & Identity Provider     |
+| [`devlab-shared`](https://github.com/yuvadevlab/devlab-shared)       | TypeScript (Design System, Tokens, Auth)       | Core Shared Libraries & Packages      |
+| [`devlab-ai-studio`](https://github.com/yuvadevlab/devlab-ai-studio) | TypeScript (Next.js, NestJS, Fastify, Prisma)  | Unified AI Gateway & Control Plane    |
+| [`fin-ai`](https://github.com/yuvadevlab/fin-ai)                     | TypeScript (Next.js, NestJS, Prisma)           | Financial Intelligence & Analytics    |
+| [`quant-ai`](https://github.com/yuvadevlab/quant-ai)                 | TypeScript + Python (FastAPI)                  | Quantitative Portfolio & Trading AI   |
+| [`devlab-handbook`](https://github.com/yuvadevlab/devlab-handbook)   | Markdown                                       | Engineering Standards & Runbooks      |
+| [`devlab-infra`](https://github.com/yuvadevlab/devlab-infra)         | Markdown / IaC                                 | Infrastructure Catalog & Runbooks     |
+| [`.github`](https://github.com/yuvadevlab/.github)                   | GitHub Actions, YAML, Markdown                 | Org Defaults, Workflows & Templates   |
 
 ---
 

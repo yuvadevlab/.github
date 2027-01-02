@@ -4,16 +4,13 @@
 
 The Yuva DevLab ecosystem continuously deploys updates to actively maintained branches. Only the latest release on the default branch of each repository receives security updates.
 
-| Repository      | Supported          |
-| --------------- | ------------------ |
-| `devlab-portal` | :white_check_mark: |
-| `devlab-shared` | :white_check_mark: |
-| `fin-ai`         | :white_check_mark: |
-| `orchestr-ai`    | :white_check_mark: |
-| `devlab-logs`   | :white_check_mark: |
-| `knowledg-ai`   | :white_check_mark: |
-| `devlab-guard`  | :white_check_mark: |
-| `incident-ai`    | :white_check_mark: |
+| Repository          | Supported          |
+| ------------------- | ------------------ |
+| `devlab-portal`     | :white_check_mark: |
+| `devlab-shared`     | :white_check_mark: |
+| `devlab-ai-studio`  | :white_check_mark: |
+| `fin-ai`            | :white_check_mark: |
+| `quant-ai`          | :white_check_mark: |
 
 ## Reporting a Vulnerability
 
