@@ -15,13 +15,9 @@ body:
       options:
         - "devlab-portal (Web / API)"
         - "devlab-shared (@yuva-devlab/* packages)"
+        - "devlab-ai-studio (Web / API / Gateway)"
         - "fin-ai"
-        - "orchestr-ai"
-        - "devlab-logs"
-        - "knowledg-ai (Planned)"
-        - "devlab-guard"
-        - "incident-ai"
-        - "devlab-ops (CLI / Operations)"
+        - "quant-ai"
         - "Ecosystem / Cross-Cutting"
     validations:
       required: true
